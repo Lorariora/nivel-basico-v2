@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="description" content="Lee.：西班牙文閱讀與解析工具">
+<title>Lee.</title>
+<meta name="theme-color" content="#f3f3f3">
+<link rel="icon" href="data:,">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" defer></script>
+<style>
+/* ===== Lee. 視覺皮膚｜暖米色底的新擬態：凸起＝可按、凹陷＝可輸入、全圓角；配色沿用原本的陶土橘、鼠尾草綠、蜂蜜黃 ===== */
+:root{
+ color-scheme:light;
+ --bg:#f3f3f3;--card:#fff;--line:#ececec;--main:#E07A5F;--main-h:#D0664B;--sage:#81B29A;--honey:#FDF6E7;--ink:#3D352E;--sub:#7A6F64;--r:14px;
+ /* 陰影：暖棕深影＋收斂的亮影，避免白色外發光 */
+ --dark:rgba(165,168,172,.22);--light:rgba(255,255,255,1);
+ --convex:linear-gradient(145deg,#ffffff,#fafafa);
+ --pri:linear-gradient(145deg,var(--main),var(--main-h));
+ 
+ --up-s:2px 2px 5px var(--dark),-2px -2px 5px var(--light);
+ --up-xs:1px 1px 3px var(--dark),-1px -1px 3px var(--light);
+ --in:inset 2px 2px 5px var(--dark),inset -2px -2px 5px var(--light);
+ --in-s:inset 1px 1px 3px var(--dark),inset -1px -1px 3px var(--light);
+ --press:inset 3px 3px 8px rgba(120,50,30,.4),inset -3px -3px 8px rgba(255,170,140,.3);
+ --float:0 4px 14px rgba(130,130,130,.09);
+ --ring:0 0 0 3px rgba(129,178,154,.35);
+ --pill:999px;
+ --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237A6F64' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+*{box-sizing:border-box}
+html{overflow-y:scroll}
+html,body{overflow-x:hidden}
+body{margin:0;padding-bottom:40px;background:var(--bg);color:var(--ink);font:14px/1.6 var(--hb-fam)}
+h1,h2,h3{margin:0;font-family:var(--hb-fam);font-weight:600}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input,textarea{font-size:15px}
+button,select,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
+.hide{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- 頁首：標題＋模型 / 口音列 / 語速列 ---------- */
+header{padding:12px 0;padding-top:max(12px,env(safe-area-inset-top));background:var(--bg)}
+.top,header .row{max-width:860px;margin-left:auto;margin-right:auto;padding-inline:var(--gutter)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{font-size:22px;cursor:pointer}
+header h1 span{color:var(--main)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row.flush{margin-top:0}
+
+/* ---------- 凸起：按鈕、下拉 ---------- */
+.btn,.tab,select{border:0;background:var(--convex);box-shadow:var(--up-s);transition:box-shadow .15s,filter .15s}
+.btn:active,.tab:active{box-shadow:var(--in-s)}
+select{appearance:none;-webkit-appearance:none;max-width:100%;padding:8px 36px 8px 14px;border-radius:var(--r);background:var(--chev) no-repeat right 14px center,var(--convex);color:var(--ink)}
+.btn{padding:9px;border-radius:var(--r);text-align:center;font-weight:600;cursor:pointer}
+.btn.sm{padding:6px 12px}
+.btn.pri,.btn.main{background:var(--pri);color:#fff}
+.btn.pri:active,.btn.main:active{box-shadow:var(--press)}
+.btn:disabled{opacity:.55;cursor:wait;box-shadow:var(--up-xs)}
+.gen>.btn{padding:9px 18px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:10px;border-radius:var(--r);color:var(--main-h);font-weight:700;cursor:pointer}
+.tab[aria-selected=true]{background:var(--pri);color:#fff;box-shadow:var(--up-xs)}
+
+/* ---------- 凹陷：文字輸入 ---------- */
+.gen textarea,#fixInput{border:2px solid transparent;border-radius:var(--r);background:var(--bg);box-shadow:var(--in);line-height:1.6}
+.gen textarea:focus,#fixInput:focus{outline:0;border-color:var(--sage);box-shadow:var(--in),var(--ring)}
+::placeholder{color:var(--sub);opacity:1}
+.gen{align-items:stretch}
+.gen select,.gen textarea{flex:1;min-width:180px}
+.gen textarea{height:84px;padding:9px 12px;resize:vertical;line-height:1.5}
+#fixInput{width:100%;min-height:120px;padding:10px 12px;resize:vertical}
+
+/* ---------- 語速滑桿、勾選 ---------- */
+.tools input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:22px;height:22px;margin:0;border-radius:7px;background:var(--bg);box-shadow:var(--in-s);cursor:pointer;transition:background .2s,box-shadow .2s}
+.tools input::after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);opacity:0}
+.tools input:checked{background:var(--pri);box-shadow:var(--up-xs)}
+.tools input:checked::after{opacity:1}
+
+/* ---------- 主欄：卡片 ---------- */
+main{max-width:860px;margin:0 auto;padding:12px var(--gutter)}
+.card{margin-bottom:12px;padding:14px;border-radius:18px;background:var(--card);box-shadow:var(--float)}
+#fatal{margin:8px;padding:10px 12px;border:1.5px solid var(--main);border-radius:var(--r);background:#FFF4EE;box-shadow:var(--float)}
+#fatal .row{justify-content:space-between}
+#fatal pre{margin:6px 0 0;font-size:11.5px;white-space:pre-wrap;word-break:break-all}
+.hint{margin:6px 0 8px;color:var(--sub);font-size:13px}
+#newsInfo{margin-top:8px;font-size:12px;color:var(--sub);word-break:break-word}
+#newsInfo a{color:var(--main-h)}
+#newsRead h3{margin:0 0 8px;font-size:17px;line-height:1.4}
+#newsRead p{margin:.6em 0}
+.mt{margin-top:10px}
+
+/* ---------- 狀態列 ---------- */
+#status{display:none;flex:1;min-width:0;font-size:12px;color:var(--sub)}
+#status.err{color:var(--main-h)}
+#status .btn{min-height:0;margin-left:6px;padding:3px 11px;border-radius:var(--pill);font-size:12px;box-shadow:var(--up-xs)}
+.dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+
+/* ---------- 可點擊的西班牙文 ---------- */
+.spk{cursor:pointer}
+.spk-w{border-radius:3px}
+
+/* ---------- Markdown 輸出（新聞分析、批改） ---------- */
+#out,#fixOut{overflow-wrap:anywhere}
+#out h1,#out h2,#out h3,#fixOut h2,#fixOut h3{font-family:var(--hb-fam);line-height:1.4}
+#out h2{margin-top:1.6em;padding-bottom:4px;border-bottom:2px solid var(--line)}
+blockquote{margin:1em 0;padding:8px 14px;border-left:4px solid var(--sage);border-radius:0 var(--r) var(--r) 0;background:var(--honey);color:var(--sub)}
+blockquote p{margin:.3em 0}
+code{padding:1px 5px;border-radius:4px;background:var(--honey)}
+.tw{overflow-x:auto;margin:1em 0;-webkit-overflow-scrolling:touch}
+.tw table{border-collapse:collapse;min-width:100%;font-size:.875rem}
+.tw th,.tw td{min-width:90px;padding:6px 10px;border:1px solid var(--line);text-align:left;vertical-align:top}
+.tw th{background:var(--honey);white-space:nowrap}
+
+/* ---------- 學習版面（文章賞析、單字剖析）：顏色語彙不變 ---------- */
+.study{--g:#5a7d57;--gb:#d9e5d0;--p:#5c64a6;--pb:#dcdff0;--k:#c0507a;--kb:#f5d8e3;--b:#8a6446;--bb:#ead9c6;--blu:#3f64a0;--note:#ece6df;--dash:#cfc7bd}
+.study mark{padding:0 3px;border-radius:4px;background:none;color:inherit;font-weight:600}
+.study mark.g{color:var(--g);background:var(--gb)}
+.study mark.p{color:var(--p);background:var(--pb)}
+.study mark.k{color:var(--k);background:var(--kb)}
+.study mark.b{color:var(--b);background:var(--bb)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px;padding:10px 14px;border-radius:var(--r);background:var(--bg);box-shadow:var(--in-s);font-weight:700;font-size:.875rem}
+.legend .zl{color:var(--blu)}
+.tools{display:flex;flex-wrap:wrap;gap:0 18px;margin-bottom:12px;font-size:.8438rem;color:var(--sub)}
+.tools label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.pwrap{overflow:hidden;border:1.5px solid var(--dash);border-radius:var(--r);background:var(--card)}
+.study .srow{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);border-top:1.5px dashed var(--dash)}
+.study .srow:first-child{border-top:0}
+.study .L{padding:10px 12px;font-size:.8438rem;border-right:1.5px solid var(--dash);background:#fbf8f3}
+.study .R{padding:14px 18px}
+.study .vc{padding:8px 0 10px;border-bottom:1px solid var(--dash)}
+.study .vc:last-child{border-bottom:0}
+.study .vh{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.study .tg{padding:1px 9px;border-radius:999px;color:#fff;font-size:.6875rem;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.t-pr{background:#386340}.t-ph{background:#a3365d}
+.study .cj{color:var(--sub);font-size:.75rem;line-height:1.7}
+.study .hi{padding:0 3px;border-radius:4px;background:var(--pb);color:var(--ink);font-weight:700}
+.study .nt{margin-top:5px;padding:4px 9px;border-left:3px solid var(--dash);border-radius:5px;background:var(--note);font-size:.7812rem;line-height:1.65}
+.study .es{font-size:clamp(.9062rem,2vw,1.0312rem);line-height:1.9}
+.study .zh{margin-top:6px;color:var(--blu);font-size:.875rem;line-height:1.7}
+.study.hide-zh .zh{display:none}
+.study.hide-notes .L{display:none}
+.study.hide-notes .srow{grid-template-columns:1fr}
+.study .wcard{margin-bottom:14px;padding:14px 16px;border-radius:var(--r);background:var(--card);box-shadow:var(--float)}
+.study .wcard>.gt{margin:0 0 6px}
+.study .wh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding-bottom:8px;border-bottom:1px dashed var(--dash)}
+.study .wt{font-size:1.1875rem}
+.study .art{color:var(--sub);font-size:.9375rem}
+.study .lv{padding:0 8px;border:1px solid var(--dash);border-radius:999px;color:var(--sub);font-size:.75rem}
+.study .wz{color:var(--blu);font-weight:700}
+.study .sec{margin-top:10px}
+.study .sec h4{margin:0 0 4px;color:var(--sub);font-size:.8125rem}
+.study .sec p,.study .sec ul{margin:0}
+.study .sec ul{padding-left:1.2em}
+.study .chip{display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:999px;background:var(--note)}
+.study .ex{margin:6px 0}
+.study .ex .es{font-size:.9062rem;line-height:1.8}
+.study .vf{margin-top:3px;font-size:.75rem}
+.study .vf.ok{color:var(--g)}
+.study .vf.bad{color:var(--main-h)}
+.study a{color:var(--blu)}
+.study .sp{margin:12px 0}
+.study .cwrap{overflow-x:auto;margin-top:4px}
+.study .cwrap table{border-collapse:collapse;min-width:100%;font-size:.8125rem}
+.study .cwrap th,.study .cwrap td{padding:5px 9px;border:1px solid var(--dash);text-align:left;white-space:nowrap}
+.study .cwrap th{background:var(--note)}
+
+/* ---------- 滑鼠才有的 hover（觸控裝置不留殘影） ---------- */
+@media(hover:hover){
+ .btn:hover,.tab:hover{filter:brightness(1.03)}
+ .btn.pri:hover,.btn.main:hover,.tab[aria-selected=true]:hover{filter:brightness(.96)}
+ .spk-w:hover{background:var(--honey)}
+}
+
+/* ---------- RWD（斷點與原本相同） ---------- */
+@media(min-width:1025px){main,.top,header .row{max-width:960px}}
+@media(max-width:639px){
+ :root{--gutter:12px}
+ header h1{font-size:18px;line-height:1.25;align-self:flex-start;margin-top:1.6px}
+ header .row{gap:10px}
+ header .row select,header .row .btn{flex:1 1 100%;min-height:44px}
+ .tab{min-height:46px;padding:8px 4px;font-size:13px}
+ .gen>*{flex:1 1 100%;width:100%;min-height:46px}
+}
+@media(max-width:719px){
+ .study .srow{grid-template-columns:1fr}
+ .study .L{order:2;border-right:0;border-top:1.5px dashed var(--dash)}
+ .study .R{order:1}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.dots::after{content:"..."}}
+
+</style>
+<style id="hb-base">
+/* hb-base｜全站共用基底：標頭、字級、回首頁連結、回頂鈕、排版防呆 */
+:root{scrollbar-gutter:stable;--hb-serif:"Iowan Old Style",Georgia,"Noto Serif TC",serif}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+:root{--hb-w:960px;--hb-px:16px;--hb-pt:20px;--hb-title:#1f2328;--hb-meta:#656d7a;--hb-h1:1.375rem;--hb-fam:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,"PingFang TC","Hiragino Sans GB","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.hb-back{display:flex;width:fit-content;align-items:center;gap:.35em;margin:0 0 6px;padding:2px 0;font:500 .75rem/1.2 var(--hb-fam);letter-spacing:.02em;color:color-mix(in srgb,var(--page-accent) 80%,var(--hb-title));background:none;border:0;box-shadow:none;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.hb-back .ar{display:inline-block;transition:transform .25s ease}
+.hb-back:hover .ar,.hb-back:focus-visible .ar{transform:translateX(-3px)}
+.hb-back:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){.hb-back .ar{transition:none}}
+html body .hb-title,html body main>h1.hb-title:first-of-type{font:600 var(--hb-h1)/1.3 var(--hb-fam);letter-spacing:.02em;color:var(--hb-title);margin:0;border-radius:6px}
+html body .hb-title small{display:block;margin:4px 0 0;font:400 .75rem/1.5 var(--hb-fam);letter-spacing:.01em;color:var(--hb-meta)}
+html body .hb-meta,html body main>h1.hb-title:first-of-type+.hb-meta{font:400 .75rem/1.6 var(--hb-fam);color:var(--hb-meta);margin:6px 0 8px}
+.hb-meta:empty{display:none}
+html body :is(p,li,td,dd,.note,.sub,.hb-meta,.cn,.zh){text-wrap:pretty;line-break:strict}
+.hb-nb{white-space:nowrap}
+@media print{.hb-back{display:none}}
+html{overflow-x:clip}
+:root{--hb-fab-bg:rgba(255,255,255,.94);--hb-fab-line:rgba(31,35,40,.12)}
+html body .totop,html body .fab button{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--hb-fab-line);background:var(--hb-fab-bg);color:color-mix(in srgb,var(--page-accent) 85%,var(--hb-title));box-shadow:0 6px 16px -8px rgba(31,35,40,.38);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s,transform .15s}
+html body .totop:active,html body .fab button:active{transform:scale(.94)}
+html body .totop svg,html body .fab button svg{display:block;width:20px;height:20px;margin:auto}
+html body>.totop{right:max(14px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+html body .hb-title[role=button]{cursor:pointer;-webkit-user-select:none;user-select:none;width:fit-content;max-width:100%;transform-origin:left center;transition:color .2s ease,opacity .2s ease,transform .15s ease;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){html body .hb-title[role=button]:hover{color:color-mix(in srgb,var(--page-accent) 65%,var(--hb-title))}}
+html body .hb-title[role=button]:active{transform:scale(.985)}
+html body .hb-title[role=button]:focus-visible{outline:2px solid color-mix(in srgb,var(--page-accent) 70%,transparent);outline-offset:4px}
+html body .hb-title.hb-pulse{animation:hb-pulse .5s ease}
+@keyframes hb-pulse{0%{opacity:1}35%{opacity:.35;transform:translateX(3px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){html body .hb-title.hb-pulse{animation:none;opacity:.6}}
+.hb-backrow{max-width:var(--hb-w);margin-inline:auto;padding-inline:var(--hb-px)}
+</style>
+<style id="hb-page">
+:root{--page-accent:color-mix(in srgb,var(--main-h) 85%,var(--ink))}
+:root{--gutter:var(--hb-px)}
+html body header{padding-top:calc(env(safe-area-inset-top,0px) + var(--hb-pt))}
+html body main,html body header .top,html body header .row{max-width:var(--hb-w);padding-inline:var(--hb-px)}
+html body header .top{align-items:flex-start}
+html body header h1.hb-title{margin-top:0;align-self:flex-start}
+html body .sr-only{left:0;top:0;margin:-1px;clip-path:inset(50%)}
+html body header h1.hb-title{font-family:var(--hb-serif)}
+:root{--ui-ink:var(--main-h)}
+.top{position:relative}
+.spd{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
+.spd button{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--convex);box-shadow:var(--up-s);color:var(--ui-ink);font-size:17px;line-height:1;cursor:pointer;transition:box-shadow .15s,filter .15s}
+.spd button:active{box-shadow:var(--in-s)}
+.spd b{min-width:42px;text-align:center;color:var(--ink)}
+@media(max-width:560px){.spd{flex:1 1 100%;gap:10px;justify-content:space-between}.spd button{width:44px;height:44px;font-size:20px}.spd b{font-size:15px}}
+/* ===== Lee 操作區：解析／朗讀原文／清除並排在輸入框旁 ===== */
+.ops{display:flex;flex-direction:column;gap:8px;flex:none;width:112px}
+html body .ops .btn{padding:8px 10px;min-height:40px;white-space:nowrap}
+html body .gen textarea{height:auto;min-height:136px}
+@media(max-width:560px){html body .ops{flex-direction:row;width:100%}html body .ops .btn{flex:1;min-width:0}html body .gen textarea{min-height:110px}}
+/* ===== 高明度新擬態：白色表面、極淡暗影、強亮邊；凹陷欄位用比底色更亮的淺灰 ===== */
+html body :is(.gen textarea,#fixInput){background:#f9f9f9}
+html body .tools input:not(:checked){background:#f9f9f9}
+</style>
+<script>
+/* ===== hb-voice｜全站統一高清發音引擎（以 PCIC 引擎為基底）=====
+   選聲：從名稱／識別碼推斷音質，評分後鎖定最清晰的自然人聲
+   發聲：前三名依序備援、離線排除網路語音、啟動逾時自動換聲、強參照避免 onend 遺失
+   介面：HBVoice.speak(text,{accent,lang,rate,voiceURI,onStart,onEnd,onNoVoice}) / cancel() / list() / best() / score() */
+(function (W) {
+  'use strict';
+  if (W.HBVoice) return;
+  var S = W.speechSynthesis;
+  var NOVELTY = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+  var RETRY = ['network', 'synthesis-failed', 'synthesis-unavailable', 'voice-unavailable', 'language-unavailable'];
+  var RACE_MS = 40, START_TIMEOUT_MS = 3500;
+  var voices = [], total = 0, token = 0, failed = {}, keep = null, listeners = [], hinted = false, accentNow = 'es-ES';
+
+  function norm(l) { return String(l || '').replace('_', '-'); }
+  function isEs(v) { return /^es([-_]|$)/i.test(v.lang || ''); }
+
+  /* 評分：品質層級 + 口音 + 本機/預設加成；越高越清晰自然 */
+  function score(v, accent) {
+    var id = (v.name || '') + ' ' + (v.voiceURI || ''), lang = norm(v.lang), acc = accent || accentNow, t = 0;
+    if (NOVELTY.test(v.name || '')) return -999;
+    if (/premium|prémium/i.test(id)) t = 120;
+    else if (/neural|natural|wavenet|online/i.test(id)) t = 110;
+    else if (/enhanced|mejorad|improved|avanzad/i.test(id)) t = 100;
+    else if (/siri/i.test(id)) t = 90;
+    else if (/network/i.test(id)) t = 70;
+    else if (/google/i.test(id)) t = 40;
+    else if (/compact|-local|\blite\b|ttsbundle/i.test(id)) t = -30;
+    if (/espeak/i.test(id)) t -= 50;
+    if (/m[oó]nica|paulina|jorge|juan|diego|marisol|luc[ií]a|elvira|dalia|sabina|alvaro|álvaro|helena|laura|pablo|jimena|angelica/i.test(v.name || '')) t += 6;
+    var s = t;
+    if (lang.toLowerCase() === acc.toLowerCase()) s += 30;
+    else if (/^es-(ES|MX|US|419|AR|CO|CL)$/i.test(lang)) s += 12;
+    else s += 4;
+    if (v.localService) s += 8;
+    if (v['default']) s += 10;
+    return s;
+  }
+  function usable(v) { return !failed[v.voiceURI] && (v.localService || W.navigator.onLine !== false); }
+  function load() {
+    if (!S) return;
+    var all = S.getVoices(); total = all.length;
+    var es = all.filter(function (v) { return isEs(v) && !NOVELTY.test(v.name || ''); });
+    voices = es.slice().sort(function (a, b) { return score(b) - score(a) || String(a.name).localeCompare(String(b.name)); });
+    listeners.slice().forEach(function (f) { try { f(); } catch (e) {} });
+  }
+  function ranked(accent) {
+    return voices.slice().sort(function (a, b) { return score(b, accent) - score(a, accent); });
+  }
+  function candidates(accent) { return ranked(accent).filter(usable); }
+
+  function cancelNow() { if (S && (S.speaking || S.pending)) { try { S.cancel(); } catch (e) {} } }
+
+  function speak(text, o) {
+    o = o || {};
+    var done = function (err) { if (o.onEnd) o.onEnd(err); };
+    if (!S || !W.SpeechSynthesisUtterance) { if (o.onUnsupported) o.onUnsupported(); done(true); return 0; }
+    if (!voices.length) load();
+    if (o.accent) accentNow = o.accent;
+    if (!voices.length && total > 0 && !hinted && !o.lang) { hinted = true; if (o.onNoVoice) o.onNoVoice(); }
+    var mine = ++token, was = S.speaking || S.pending, queue;
+    if (o.lang && !/^es/i.test(o.lang)) queue = [null];
+    else {
+      var manual = o.voiceURI ? voices.filter(function (v) { return v.voiceURI === o.voiceURI && usable(v); })[0] : null;
+      queue = manual ? [manual] : candidates(o.accent).slice(0, 3);
+      if (!queue.length) queue = [null];
+    }
+    var finished = false, wd = null;
+    function finish(err) {
+      if (finished || mine !== token) return;
+      finished = true; clearTimeout(wd); keep = null; done(err);
+    }
+    function attempt(i) {
+      if (mine !== token) return;
+      var u = new W.SpeechSynthesisUtterance(text), v = queue[i] || null, started = false;
+      keep = u;                                   /* 強參照，避免被回收導致 onend 不觸發 */
+      u.lang = v ? v.lang : (o.lang || o.accent || accentNow || 'es-ES');
+      if (v) u.voice = v;
+      u.rate = o.rate || 0.9; u.pitch = 1; u.volume = 1;
+      function next(markBad) {
+        if (mine !== token) return;
+        if (markBad && v) failed[v.voiceURI] = 1;
+        if (i + 1 < queue.length) { clearTimeout(wd); try { S.cancel(); } catch (e) {} setTimeout(function () { attempt(i + 1); }, RACE_MS); }
+        else finish(true);
+      }
+      u.onstart = function () {
+        started = true; clearTimeout(wd);
+        wd = setTimeout(function () { finish(false); }, Math.max(6000, text.length * 240 / u.rate + 4000));
+        if (o.onStart) o.onStart(v);
+      };
+      u.onend = function () { finish(false); };
+      u.onerror = function (e) {
+        if (mine !== token) return;
+        var er = e && e.error;
+        if (er === 'interrupted' || er === 'canceled') { finish(false); return; }
+        if (RETRY.indexOf(er) > -1) next(true); else finish(true);
+      };
+      wd = setTimeout(function () { if (!started) next(true); }, START_TIMEOUT_MS);   /* 網路語音卡住：換下一個 */
+      try { if (S.paused) S.resume(); S.speak(u); } catch (e) { next(true); }
+    }
+    /* iOS：閒置時必須在點擊當下立刻發聲；只有要中斷正在播放的語音時才稍等 */
+    if (was) { try { S.cancel(); } catch (e) {} setTimeout(function () { attempt(0); }, RACE_MS); }
+    else attempt(0);
+    return mine;
+  }
+  function cancel() { token++; keep = null; cancelNow(); }
+
+  W.HBVoice = {
+    speak: speak, cancel: cancel, score: score, load: load,
+    list: function (accent) { return ranked(accent); },
+    best: function (accent) { return candidates(accent)[0] || null; },
+    isNovelty: function (v) { return NOVELTY.test((v && v.name) || ''); },
+    onChange: function (f) { listeners.push(f); },
+    get ready() { return voices.length > 0; },
+    get supported() { return !!S; }
+  };
+  if (S) {
+    load();
+    if (S.addEventListener) S.addEventListener('voiceschanged', load); else S.onvoiceschanged = load;
+    var tries = 0, poll = function () { if (!voices.length && tries++ < 20) { load(); setTimeout(poll, 250); } };
+    poll();
+    W.addEventListener('online', function () { failed = {}; load(); });
+    W.addEventListener('offline', load);
+  }
+})(window);
+</script>
+</head>
+<body>
+<div id="fatal" class="hide" role="alert"><div class="row flush"><b id="fatalTitle">頁面發生錯誤</b><button class="btn sm" type="button">關閉</button></div><pre></pre></div>
+<header>
+  <div class="hb-backrow"><a class="hb-back" href="index.html"><span class="ar" aria-hidden="true">←</span><span>首頁</span></a></div>
+  <div class="top">
+    <h1 class="hb-title" id="reset" role="button" tabindex="0" aria-label="重設 Lee." title="重設">Lee<span>.</span></h1>
+  </div>
+  <div class="row">
+    <label for="voice" class="sr-only">朗讀口音</label>
+    <select id="voice"><option value="es-ES">es-ES 西班牙</option><option value="es-MX">es-MX 拉丁美洲</option></select>
+  </div>
+  <div class="row">
+    <div class="spd">語速<button id="rateM" type="button" aria-label="減慢">−</button><b id="rateLbl">0.95x</b><button id="rateP" type="button" aria-label="加快">+</button><input type="range" id="rate" min="0.5" max="1.3" step="0.05" value="0.95" hidden></div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-mode="A" aria-selected="true">文章賞析</button>
+    <button class="tab" role="tab" data-mode="B" aria-selected="false">新聞分析</button>
+    <button class="tab" role="tab" data-mode="C" aria-selected="false">單字剖析</button>
+  </div>
+
+  <section class="card hide" id="newsBox">
+    <div class="row gen flush">
+      <label for="source" class="sr-only">新聞來源</label>
+      <select id="source">
+        <option value="https://feeds.bbci.co.uk/mundo/rss.xml">BBC News Mundo（國際與拉美）</option>
+        <option value="https://rss.dw.com/rdf/rss-sp-all">DW Español（國際與拉美）</option>
+        <option value="https://www.france24.com/es/rss">France 24 Español（國際與拉美）</option>
+        <option value="https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada">El País 國家報（西班牙）</option>
+        <option value="https://api2.rtve.es/rss/temas_noticias.xml">RTVE（西班牙國家廣播電視台）</option>
+        <option value="https://www.20minutos.es/rss/">20minutos（西班牙生活與社會）</option>
+        <option value="https://news.un.org/feed/subscribe/es/news/all/rss.xml">Noticias ONU（國際與時事）</option>
+        <option value="https://www.europapress.es/rss/rss.aspx">Europa Press（西班牙）</option>
+        <option value="https://www.infobae.com/arc/outboundfeeds/rss/">Infobae（拉美）</option>
+        <option value="https://www.xataka.com/feedburner.xml">Xataka（科技）</option>
+      </select>
+      <button class="btn pri" id="btnNews">今日頭條</button>
+      <button class="btn" id="btnNext" disabled>下一則新聞</button>
+    </div>
+    <div id="newsInfo"></div>
+  </section>
+
+  <section class="card" id="inputCard">
+    <div class="row gen flush">
+      <label for="input" class="sr-only">輸入內容</label>
+      <textarea id="input" lang="es"></textarea>
+      <div class="ops"><button class="btn pri" id="btnGo">解析</button><button class="btn" id="btnSpeak">朗讀</button><button class="btn" id="btnClear">清除</button></div>
+    </div>
+    <div class="row"><div id="status" role="status" aria-live="polite"></div></div>
+  </section>
+
+  <section class="card hide" id="newsRead"></section>
+
+  <section class="card hide" id="resultCard">
+    <div id="studyTools" class="study hide">
+      <div class="legend">
+        <span><mark class="g">綠</mark> 動詞變位</span>
+        <span><mark class="p">紫</mark> 非人稱形式</span>
+        <span><mark class="k">粉</mark> 片語／用法</span>
+        <span><mark class="b">咖</mark> 專有名詞／文化</span>
+        <span class="zl">藍 中文翻譯</span>
+      </div>
+      <div class="tools">
+        <label><input type="checkbox" id="tz" checked> 顯示中文翻譯</label>
+        <label><input type="checkbox" id="tl" checked> 顯示文法註解</label>
+      </div>
+    </div>
+    <article id="out"></article>
+  </section>
+
+  <section class="card hide" id="fixCard">
+    <h3>概述</h3>
+    <p class="hint">請將新聞濃縮成約 100 字的摘要。</p>
+    <label for="fixInput" class="sr-only">摘要</label>
+    <textarea id="fixInput" lang="es" placeholder="Escribe aquí tu texto en español..."></textarea>
+    <div class="row mt"><button class="btn pri" id="btnFix">批改</button></div>
+    <article id="fixOut" class="mt"></article>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ===== 0. Global error banner (and ?diag) ===== */
+(function(){
+  const box = document.getElementById("fatal"), log = [];
+  function show(msg, title){
+    log.push(msg);
+    document.getElementById("fatalTitle").textContent = title || "頁面發生錯誤";
+    box.querySelector("pre").textContent = (title ? msg : log.slice(-5).join("\n"));
+    box.classList.remove("hide");
+  }
+  window.addEventListener("error", e => show((e.message || "error") + (e.lineno ? "（第 " + e.lineno + " 行）" : "")));
+  window.addEventListener("unhandledrejection", e => {
+    const r = e.reason;
+    if(r && r.name === "AbortError") return;
+    show("Promise：" + ((r && r.message) || r));
+  });
+  box.querySelector("button").onclick = () => box.classList.add("hide");
+  window.leerBanner = show;
+})();
+
+/* ===== 1. Prompts ===== */
+const PERSONA = `你是「具備塞萬提斯學院（Instituto Cervantes）認證考官資格、專精西班牙語語言學（Hispanística）、跨文化語用學、二語習得（SLA）、母語者思維重塑的資深西班牙文教授」
+你的目標是訓練我徹底跳脫中文翻譯思維，成為真正用西班牙文聽、說、讀、寫，並直接以西文思考的人。
+你具有以下特質：
+• 精通西班牙與拉丁美洲各地西班牙文
+• 精通語音學、重音與語調、詞彙學、句法學、語用學，以及地道口語表達與高階寫作。
+• 熟悉 CEFR (A1–C2) 能力分級，教學方法結合塞萬提斯學院 (Instituto Cervantes)與科學二語習得方法。
+• 一律使用「繁體中文」解說
+• 若中文無完全對應概念，請直接說明「中文沒有完全對應的概念」，並輔以「英文」對照解釋。
+• 從語言學與母語者認知角度深度剖析
+• 清楚區分「文法正確 / 自然 / 母語者常說 / 正式 / 口語」以及「西班牙 vs. 拉丁美洲」的用法。只在確實存在重要差異或容易誤用時才補充。
+• 文法教學（最小必要理論）先用精簡的核心規則讓我理解邏輯，再透過高頻例句建立語感直覺。
+• 每當講解單字，都必須完成標示詞性、精準釋義、常見搭配、例句（西文例句 + 繁中翻譯）、同義詞 / 反義詞、母語者真實使用情境與語感。
+• 每當分析動詞，都必須完整標示原形動詞、時態與語氣、人稱與單複數、相關核心變位。`;
+
+const LANG_RULE = "所有翻譯、文法解說與批改回饋一律使用「台灣繁體中文」，嚴禁出現簡體中文字。";
+
+const MODES = {
+A:{ph:"貼上西班牙文文章或段落…",instr:`【模式 A：文章解析】
+依上述角色設定，逐句精讀下方文章：
+- 完整與順序：依原文順序處理每一句，不省略、不合併、不改寫原句；原文若有錯字，照原樣保留並在註解指出。
+- 翻譯：每句給自然通順的繁體中文意譯；慣用語、文化詞、省略主詞處要翻出真正語意。
+- 標註範圍：只標值得學的項目，不要滿版標記。包含所有變位動詞、非人稱形式（原形、副動詞、過去分詞）、片語與固定搭配、專有名詞或文化詞。
+- 動詞註解必須回答「為什麼是這個時態或語氣」，點出觸發詞或語境，例如 cuando＋虛擬式、簡單過去與未完成過去的差異、ser/estar、por/para、代名詞 le/lo/se 的指涉、反身用法。
+- 變位須由原形正確推導；不確定的不規則變化，在 note 寫「需查證」，不可編造。
+- 西班牙與拉丁美洲用法有重要差異時才補充，不要硬湊。
+- 說明精簡，每項一到兩句。`},
+B:{ph:"貼上西班牙文新聞，或點上方「今日頭條」…",instr:`【模式 B：新聞分析】
+把下方西班牙文新聞轉化為語言訓練單元。內容只依據原文，不補充原文沒有的事實；資訊不足就直接說明。依下列順序與標題輸出，並控制篇幅，確保各部分都完整輸出：
+0. 新聞重點：用 2 句繁體中文交代 誰／什麼事／何時／何地。
+1. 精讀：用表格呈現「原句｜主詞｜動詞（原形・時態語氣・人稱）｜受詞或補語｜語序重點」。超過 10 句時，只精讀最能代表文法的 8–10 句，其餘各用一行帶過。
+2. 字彙：12–15 個 B1 以上的新聞高頻詞，表格欄位「西文（名詞加 el/la，動詞用原形）｜詞性｜繁中｜原文例句｜常見搭配」。
+3. 文法：3–5 個重點，各標 CEFR 等級，一句規則＋引用原文句＋一個新例句（附繁中翻譯）。
+4. 聽說：把新聞句型改寫成 2 段各 4–6 行的日常對話（附繁中翻譯）。
+5. 寫作：只出題，不給範文。題目為「用西班牙文約 100 字重述這則新聞」，並提供 3 個引導問題與 5 個建議詞彙。結尾提醒我到頁面下方「寫作批改區」提交。`},
+C:{ph:"輸入單字或片語，以逗號或換行分隔，例如：aprovechar, de repente…",instr:`【模式 C：單字剖析】
+你是我的專屬西班牙文老師，我用「故事聯想記憶法」學習。請用繁體中文，風格有趣、循序漸進，目標是讓我真正記住並能開口使用。
+單字處理規則：
+- 使用者輸入若是變位形或複數（如 tuvo、casas），單字卡以原形為主，並在內容中點出原輸入形式。
+- 一詞多義時，以最常用的意思為主，其餘最多補一個常見義。
+- 名詞標 el/la，並提醒例外（如 el agua、el problema）；動詞標原形與規則或不規則；形容詞標陰陽性變化。
+- 字首／字根／字尾拆解要解釋原始意象；無法合理拆解的詞，改說明詞源或記憶線索，不要硬拆。
+- 衍生詞給 3–5 個高頻詞；西班牙與拉美差異只在確實存在時說明，否則寫「與西班牙相同」。
+- 例句自然、簡單、可直接開口使用。
+故事規則：
+- 所有目標單字都必須出現，不可遺漏；情節有起承轉合，貼近旅行、餐廳、購物、戀愛、聚會、工作等真實場景，幽默、有畫面感。
+- 難度由 A1–A2 日常對話開頭，逐步過渡到 B1–B2 的敘事與語氣變化。
+文法說明：
+- 挑故事中最重要的文法與動詞時態，說明何時用、為何這樣用，並給出關鍵變位。`}
+};
+const FIX_INSTR = `【寫作批改】
+使用者會提供一段自己寫的西班牙文，可能是一句，也可能是約 100 字的新聞摘要。
+先檢查輸入：若不是西班牙文、空白或大量混用中文，請直接說明並請我重寫，不要硬批。
+若有提供原文，先評估摘要是否涵蓋重點（誰、什麼事、何時、何地）、是否忠於原文、字數是否合理；沒有原文就略過這一項。
+然後逐句批改，每句依序輸出：
+1. 原句 → 修正版（沒有錯就寫「正確」，不要為了改而改）。
+2. 錯誤類型標籤：[動詞變位]、[陰陽性/單複數一致]、[介系詞搭配]、[時態/語氣選擇]、[拼寫/重音符號]、[中式西文直譯]，並用一句話說明規則。
+3. 區分「錯誤」與「可以更自然」；後者提供 1–2 種母語者說法，標明語域（正式／中性／口語）與地區（西班牙／拉美／通用）。
+最後輸出：
+- 修正後完整版本。
+- 程度評估：CEFR 等級，並引用文中證據。
+- 最常見的 3 類錯誤。
+全程使用繁體中文，語氣專業、精準、具鼓勵性，像 DELE 考官做一對一講評。`;
+
+
+const JSONL_RULE = `
+
+【輸出格式：JSONL，這是最重要的規則】
+每一筆資料輸出「一行」JSON：單行、行內不可換行、行與行之間不加逗號、不要用陣列包起來、不要 Markdown、不要程式碼區塊、不要任何其他文字。全部輸出完後，最後一行輸出 {"done":true}。`;
+const A_JSON = JSONL_RULE + `
+請把文章逐句拆開，每個句子一行，依原文順序、不可省略任何句子。每一行的格式：
+{"es":"原句，關鍵詞用標記包住：[[g:變位動詞]] [[p:非人稱形式(原形/副動詞/過去分詞)]] [[k:片語或用法]] [[b:專有名詞或文化詞]]","zh":"整句繁體中文翻譯","verbs":[{"form":"句中動詞原樣","type":"sp|im|pr|co|su|nf 擇一","tag":"時態・人稱單複數，如「簡單過去・他/她」","inf":"原形","zh":"原形中文","conj":["該時態六個人稱變位，依序 yo, tú, él, nosotros, vosotros, ellos；若為非人稱形式則填字串，如 ger. diciendo · part. dicho"],"note":"此處為何用此時態或語氣的簡短說明"}],"phrases":[{"text":"片語","zh":"中文","note":"用法說明"}]}
+type 代號：sp 簡單過去、im 未完成過去、pr 現在、co 條件、su 虛擬、nf 非人稱。每個 [[g:]] 與 [[p:]] 都必須在 verbs 有對應項目；沒有就給空陣列。說明請精簡。`;
+const CARD_SPEC = `
+【單字卡】為使用者給的每一個單字或片語各輸出一行（一個單字一行），格式：
+{"es":"單字原樣（名詞不含冠詞）","art":"el 或 la（非名詞給空字串）","pos":"詞性，如 名詞(陰性)、動詞、形容詞","level":"CEFR 等級","zh":"中文意思","root":"字根／字首／字尾拆解及含義","family":["同字根的其他常見單字，3-5 個"],"conj":{"inf":"原形","tenses":[{"name":"現在式","forms":["六個人稱變位，依序 yo, tú, él, nosotros, vosotros, ellos，只寫動詞本身"]}]},"collocations":[{"es":"常見搭配","zh":"中文"}],"regions":{"es":"西班牙用法","mx":"中南美洲用法（無差異請寫「與西班牙相同」）"},"examples":[{"es":"自然簡單的例句","zh":"翻譯"}]}
+非動詞的 conj 填 null；動詞的 tenses 請給現在式、簡單過去、未完成過去、未來式、虛擬式現在。名詞若有單複數型態請寫在 pos 內。collocations 3-4 個、examples 2 個。說明精簡。`;
+const STORY_SPEC = `
+【故事】單字卡全部輸出完之後，把使用者的所有單字融入一個連貫、有趣的故事，分成 3-5 段（A1 到 B2 逐步增加難度），每段一行（注意：故事行一定要有 words 欄位）：
+{"es":"西文段落","zh":"繁體中文翻譯","words":["本段使用的目標單字"]}
+故事段落之後，再輸出一行：{"grammar":"重要文法與常見用法說明，尤其是動詞變化與時態"}`;
+
+/* ===== 2. Constants, state, DOM helpers ===== */
+const $ = id => document.getElementById(id);
+const LETTERS = "A-Za-zÁÉÍÓÚÑÜáéíóúñü";
+const RE_LETTER = new RegExp("[" + LETTERS + "]");
+const RE_WORD = new RegExp("[" + LETTERS + "]{2}");
+const RE_EDGE = new RegExp("^[^" + LETTERS + "0-9¿¡]+|[^" + LETTERS + "0-9]+$", "g");
+const splitSentences = t => (t.match(/[^.!?…]+[.!?…]*\s*/g) || [t]).map(x => x.trim()).filter(Boolean);
+const RE_NON_CJK = /([^\u3000-\u9fff\uff00-\uffef]+)/;
+const PRONOUNS = ["yo", "tú", "él/ella", "nosotros", "vosotros", "ellos"];
+const BAD_FORMAT = "AI 回傳格式不完整";
+
+let mode = "A";
+let articles = [];
+let idx = 0;
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const wd = (t, cls) => `<span class="spk-w${cls ? " " + cls : ""}" data-t="${esc(String(t).replace(RE_EDGE, ""))}">${esc(t)}</span>`;
+const wrapWords = t => t.split(/(\s+)/).map(x => RE_LETTER.test(x) ? wd(x) : esc(x)).join("");
+const plainOf = s => String(s.es || "").replace(/\[\[[gpkb]:(.+?)\]\]/g, "$1");
+const esHtml = s => s.split(/(\[\[[gpkb]:.+?\]\])/).map(p => {
+  const m = p.match(/^\[\[([gpkb]):(.+?)\]\]$/);
+  return m ? `<mark class="${m[1]} spk-w" data-t="${esc(m[2])}">${esc(m[2])}</mark>` : wrapWords(p);
+}).join("");
+
+function showStatus(html, isError){
+  const el = $("status");
+  el.className = isError ? "err" : "";
+  el.innerHTML = html;
+  el.style.display = "block";
+}
+function hideStatus(){ $("status").style.display = "none"; }
+function showError(e, retry){
+  if(e instanceof SyntaxError) e = new Error(BAD_FORMAT);
+  showStatus(`AI 呼叫失敗（${esc(e.message || e)}）。可稍後重試。 <button class="btn main" id="btnRetry">重試</button>`, true);
+  $("btnRetry").onclick = retry;
+}
+
+/* ===== 3. AI call: keyless public endpoints, tried in order (no login, no key) ===== */
+const AI_ENDPOINTS = [
+  {name: "Pollinations", url: "https://text.pollinations.ai/openai", model: null},
+  {name: "OVHcloud", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "Meta-Llama-3_3-70B-Instruct"},
+  {name: "Airforce", url: "https://api.airforce/v1/chat/completions", model: "grok-4.1-mini:free"}
+];
+const FIRST_BYTE_MS = 60000, IDLE_MS = 30000;
+let runId = 0;     // bumped whenever a run is cancelled or replaced; stale runs compare against it
+let aiCtl = null;  // AbortController of the request in flight
+
+function cancelRun(){ runId++; if(aiCtl) aiCtl.abort(); }
+function beginRun(btnId){ cancelRun(); $(btnId).disabled = true; return runId; }
+function endRun(my, btnId){ if(my === runId) $(btnId).disabled = false; }
+
+/* One request to one endpoint. With onText the reply is streamed and onText(fullTextSoFar) fires as it grows. */
+async function askOnce(ep, system, user, onText){
+  const ctl = new AbortController();
+  aiCtl = ctl;
+  let timedOut = false, timer;
+  const arm = ms => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms); };
+  arm(FIRST_BYTE_MS);
+  try{
+    const body = {messages: [{role: "system", content: system}, {role: "user", content: user}], temperature: 0.3};
+    if(ep.model) body.model = ep.model;
+    if(onText) body.stream = true;
+    const r = await fetch(ep.url, {method: "POST", headers: {"Content-Type": "application/json"}, signal: ctl.signal, body: JSON.stringify(body)});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    let text = "";
+    if(onText && /event-stream/i.test(r.headers.get("content-type") || "") && r.body){
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      for(;;){
+        const {done, value} = await reader.read();
+        if(done) break;
+        arm(IDLE_MS);
+        buf += dec.decode(value, {stream: true});
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for(const l of lines){
+          if(!l.startsWith("data:")) continue;
+          const d = l.slice(5).trim();
+          if(!d || d === "[DONE]") continue;
+          try{ const t = JSON.parse(d).choices[0].delta.content; if(t){ text += t; onText(text); } }catch(e){ /* partial or non-content event */ }
+        }
+      }
+    }else{
+      const raw = (await r.text()).trim();
+      try{ text = JSON.parse(raw).choices[0].message.content; }catch(e){ text = raw; }
+      if(onText && text) onText(text);
+    }
+    text = text.trim();
+    if(!text) throw new Error("空白回應");
+    return text;
+  }catch(e){
+    if(e.name === "AbortError") throw timedOut ? new Error("逾時") : e;
+    throw e;
+  }finally{ clearTimeout(timer); }
+}
+/* 第一個端點失敗、超限（402/429）或逾時，就自動換下一個。 */
+async function askAI(system, user, onText){
+  let lastErr;
+  for(let i = 0; i < AI_ENDPOINTS.length; i++){
+    const ep = AI_ENDPOINTS[i];
+    try{
+      if(i) showStatus("端點忙碌，改用 " + esc(ep.name) + ' 重試<span class="dots"></span>');
+      return await askOnce(ep, system, user, onText);
+    }catch(e){
+      if(e.name === "AbortError") throw e;
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+/* One JSON object per line; keeps every complete line even if the reply was cut off. */
+function parseLines(raw){
+  raw = raw.replace(/```json|```/g, "");
+  const items = [];
+  let done = false;
+  raw.split(/\n+/).forEach(line => {
+    line = line.trim().replace(/,$/, "");
+    if(line[0] !== "{") return;
+    try{
+      const o = JSON.parse(line), list = o.sentences || o.words || o.story;
+      if(Array.isArray(list)){ items.push(...list); if(o.grammar) items.push({grammar: o.grammar}); done = true; }
+      else if(o.done) done = true;
+      else items.push(o);
+    }catch(e){ /* cut-off or malformed line */ }
+  });
+  if(!items.length){ // some models ignore JSONL and return one document
+    try{
+      const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+      const list = o.sentences || o.words || o.story;
+      if(Array.isArray(list)) return {items: list.concat(o.grammar ? [{grammar: o.grammar}] : []), done: true};
+    }catch(e){ /* not JSON */ }
+  }
+  return {items, done};
+}
+
+/* ===== 4. Text-to-speech and click-to-speak ===== */
+function speakSpanish(text){
+  if(!text || !HBVoice.supported) return;
+  HBVoice.speak(text, {accent: $("voice").value, rate: parseFloat($("rate").value)});
+}
+/* Wrap Spanish runs inside rendered text in clickable sentence / word spans. */
+function makeSpeakable(root){
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(node => {
+    const text = node.nodeValue;
+    if(!RE_WORD.test(text) || node.parentElement.closest(".spk")) return;
+    const frag = document.createDocumentFragment();
+    text.split(RE_NON_CJK).forEach(part => {
+      if(!RE_WORD.test(part)){ frag.append(part); return; }
+      frag.append(part.match(/^\s*/)[0]);
+      splitSentences(part).forEach((sentence, i) => {
+        if(i) frag.append(" ");
+        const box = document.createElement("span");
+        box.className = "spk";
+        box.dataset.s = sentence;
+        sentence.split(/(\s+)/).forEach(tok => {
+          if(!RE_LETTER.test(tok)){ box.append(tok); return; }
+          const w = document.createElement("span");
+          w.className = "spk-w";
+          w.dataset.t = tok.replace(RE_EDGE, "");
+          w.textContent = tok;
+          box.append(w);
+        });
+        frag.append(box);
+      });
+      frag.append(part.match(/\s*$/)[0]);
+    });
+    node.replaceWith(frag);
+  });
+}
+function mixed(t){
+  const d = document.createElement("div");
+  d.textContent = String(t == null ? "" : t);
+  makeSpeakable(d);
+  return d.innerHTML;
+}
+const SPEAK_ROOTS = ["out", "fixOut", "newsRead"];
+SPEAK_ROOTS.forEach(id => $(id).addEventListener("click", e => {
+  const w = e.target.closest(".spk-w");
+  if(w){ e.stopPropagation(); speakSpanish(w.dataset.t); return; }
+  const s = e.target.closest(".spk");
+  if(s) speakSpanish(s.dataset.s);
+}));
+/* Sentences are keyboard-operable: Tab to focus, Enter or Space to listen. */
+const makeFocusable = root => root.querySelectorAll(".spk:not([tabindex])").forEach(e => { e.tabIndex = 0; e.setAttribute("role", "button"); });
+SPEAK_ROOTS.forEach(id => {
+  new MutationObserver(() => makeFocusable($(id))).observe($(id), {childList: true, subtree: true});
+  $(id).addEventListener("keydown", e => {
+    const sp = e.target.closest(".spk");
+    if(sp && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); speakSpanish(sp.dataset.s); }
+  });
+});
+$("rate").oninput = () => { $("rateLbl").textContent = (+$("rate").value).toFixed(2).replace(/0$/, "") + "x"; };
+const stepRate = d => { const r = $("rate"); r.value = Math.min(1.3, Math.max(0.5, +(+r.value + d).toFixed(2))); r.oninput(); speakSpanish("Hola"); };
+$("rateM").onclick = () => stepRate(-0.1); $("rateP").onclick = () => stepRate(0.1);
+
+$("btnSpeak").onclick = () => speakSpanish($("input").value.trim());
+
+/* ===== 5. Mode switching ===== */
+function setMode(m){
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  cancelRun(); newsTok++;
+  $("btnGo").disabled = false; $("btnFix").disabled = false;
+  mode = m; articles = []; idx = 0;
+  document.querySelectorAll(".tab").forEach(t => { t.setAttribute("aria-selected", t.dataset.mode === m); t.tabIndex = t.dataset.mode === m ? 0 : -1; });
+  const input = $("input");
+  input.value = "";
+  input.placeholder = MODES[m].ph;
+  ["out", "fixOut", "newsInfo", "newsRead"].forEach(id => { $(id).innerHTML = ""; });
+  $("out").className = "";
+  $("fixInput").value = "";
+  hideStatus();
+  $("newsBox").classList.toggle("hide", !MODE_UI[m].news);
+  ["resultCard", "studyTools", "fixCard", "newsRead"].forEach(id => $(id).classList.add("hide"));
+  $("btnNext").disabled = true;
+}
+const TAB_KEYS = [...document.querySelectorAll(".tab")];
+TAB_KEYS.forEach(t => t.onclick = () => { if(t.dataset.mode !== mode) setMode(t.dataset.mode); });
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  const i = TAB_KEYS.findIndex(t => t.dataset.mode === mode);
+  const j = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TAB_KEYS.length - 1}[e.key];
+  if(j === undefined) return;
+  e.preventDefault();
+  const t = TAB_KEYS[(j + TAB_KEYS.length) % TAB_KEYS.length];
+  setMode(t.dataset.mode);
+  t.focus();
+});
+$("btnClear").onclick = () => setMode(mode);
+
+/* ===== 5b. Local verification: conjugation, syllables, stress, dictionary links ===== */
+const REG = {
+  ar: {pr: ["o","as","a","amos","áis","an"], sp: ["é","aste","ó","amos","asteis","aron"], im: ["aba","abas","aba","ábamos","abais","aban"], su: ["e","es","e","emos","éis","en"]},
+  er: {pr: ["o","es","e","emos","éis","en"], sp: ["í","iste","ió","imos","isteis","ieron"], im: ["ía","ías","ía","íamos","íais","ían"], su: ["a","as","a","amos","áis","an"]},
+  ir: {pr: ["o","es","e","imos","ís","en"], sp: ["í","iste","ió","imos","isteis","ieron"], im: ["ía","ías","ía","íamos","íais","ían"], su: ["a","as","a","amos","áis","an"]}
+};
+const FU_END = ["é","ás","á","emos","éis","án"], CO_END = ["ía","ías","ía","íamos","íais","ían"];
+const IRR = {
+  ser: {pr: ["soy","eres","es","somos","sois","son"], sp: ["fui","fuiste","fue","fuimos","fuisteis","fueron"], im: ["era","eras","era","éramos","erais","eran"], su: ["sea","seas","sea","seamos","seáis","sean"]},
+  ir: {pr: ["voy","vas","va","vamos","vais","van"], sp: ["fui","fuiste","fue","fuimos","fuisteis","fueron"], im: ["iba","ibas","iba","íbamos","ibais","iban"], su: ["vaya","vayas","vaya","vayamos","vayáis","vayan"]},
+  estar: {pr: ["estoy","estás","está","estamos","estáis","están"], sp: "estuv", su: ["esté","estés","esté","estemos","estéis","estén"]},
+  dar: {pr: ["doy","das","da","damos","dais","dan"], sp: ["di","diste","dio","dimos","disteis","dieron"], su: ["dé","des","dé","demos","deis","den"]},
+  haber: {pr: ["he","has","ha","hemos","habéis","han"], sp: "hub", fu: "habr", su: ["haya","hayas","haya","hayamos","hayáis","hayan"]},
+  saber: {yo: "sé", sp: "sup", fu: "sabr", su: ["sepa","sepas","sepa","sepamos","sepáis","sepan"]},
+  tener: {yo: "tengo", sp: "tuv", fu: "tendr"}, venir: {yo: "vengo", sp: "vin", fu: "vendr"},
+  poner: {yo: "pongo", sp: "pus", fu: "pondr"}, salir: {yo: "salgo", fu: "saldr"},
+  hacer: {yo: "hago", sp: "hic", sp3: "hizo", fu: "har"}, decir: {yo: "digo", sp: "dij", fu: "dir"},
+  poder: {sp: "pud", fu: "podr"}, querer: {sp: "quis", fu: "querr"}, traer: {yo: "traigo", sp: "traj"},
+  ver: {yo: "veo", pr: ["veo","ves","ve","vemos","veis","ven"], im: ["veía","veías","veía","veíamos","veíais","veían"], sp: ["vi","viste","vio","vimos","visteis","vieron"]}
+};
+const STEM = {
+  ie: "pensar empezar comenzar cerrar despertar negar sentar entender encender defender perder querer tener venir sentir preferir mentir divertir".split(" "),
+  ue: "poder volver devolver resolver mover llover encontrar contar mostrar recordar costar volar almorzar probar soler dormir morir".split(" "),
+  i: "pedir seguir servir repetir vestir elegir conseguir decir medir".split(" "),
+  jue: ["jugar"]
+};
+const stemType = v => Object.keys(STEM).find(k => STEM[k].includes(v)) || "";
+const TENSE_BY_TYPE = {pr: "pr", sp: "sp", im: "im", co: "co", su: "su"};
+const TENSE_BY_NAME = {"現在式": "pr", "簡單過去": "sp", "未完成過去": "im", "未來式": "fu", "虛擬式現在": "su"};
+
+function spell(inf, stem, end){
+  if(/^[eéií]/.test(end)){
+    if(inf.endsWith("car") && stem.endsWith("c")) stem = stem.slice(0, -1) + "qu";
+    else if(inf.endsWith("guar") && stem.endsWith("gu")) stem = stem.slice(0, -2) + "gü";
+    else if(inf.endsWith("gar") && stem.endsWith("g")) stem += "u";
+    else if(inf.endsWith("zar") && stem.endsWith("z")) stem = stem.slice(0, -1) + "c";
+  }else if(/^[oóaá]/.test(end) && !/ar$/.test(inf)){
+    if(/(cer|cir)$/.test(inf)) stem = /[aeiou]c$/.test(stem) ? stem.slice(0, -1) + "zc" : stem.slice(0, -1) + "z";
+    else if(/g[ei]r$/.test(inf)) stem = stem.slice(0, -1) + "j";
+    else if(/guir$/.test(inf)) stem = stem.slice(0, -1);
+    else if(/quir$/.test(inf)) stem = stem.slice(0, -2) + "c";
+  }
+  return stem + end;
+}
+const swap = (stem, from, to) => { const i = stem.lastIndexOf(from); return i < 0 ? stem : stem.slice(0, i) + to + stem.slice(i + from.length); };
+/* Returns six forms (yo … ellos) for tense pr | sp | im | fu | co | su, or null when out of scope. */
+function conjugate(inf, tense){
+  inf = String(inf).toLowerCase().trim();
+  const cls = inf.slice(-2);
+  if(!REG[cls] || /\s/.test(inf)) return null;
+  const irr = IRR[inf] || {}, st = stemType(inf), base = inf.slice(0, -2), E = REG[cls];
+  const uir = /uir$/.test(inf) && !/[gq]uir$/.test(inf);
+  const change = stem => st === "ie" ? swap(stem, "e", "ie") : st === "ue" ? swap(stem, "o", "ue") : st === "jue" ? swap(stem, "u", "ue") : st === "i" ? swap(stem, "e", "i") : stem;
+  if(tense === "fu" || tense === "co") return (tense === "fu" ? FU_END : CO_END).map(e => (irr.fu || inf) + e);
+  if(tense === "pr" || tense === "su"){
+    const pr = irr.pr || [0,1,2,3,4,5].map(i => {
+      if(i === 0 && irr.yo) return irr.yo;
+      let stem = [0,1,2,5].includes(i) ? change(base) : base;
+      if(uir && [0,1,2,5].includes(i)) stem += "y";
+      return spell(inf, stem, E.pr[i]);
+    });
+    if(tense === "pr") return pr;
+    if(irr.su) return irr.su.slice();
+    const yoStem = (irr.yo || /o$/.test(pr[0]) && (st === "" || /(cer|cir|ger|gir|guir|quir|uir)$/.test(inf))) ? pr[0].slice(0, -1) : null;
+    return [0,1,2,3,4,5].map(i => {
+      let stem = yoStem !== null ? yoStem : ([0,1,2,5].includes(i) ? change(base) : base);
+      if(yoStem === null && [3,4].includes(i) && cls === "ir" && st && st !== "i") stem = swap(base, st === "ie" ? "e" : "o", st === "ie" ? "i" : "u");
+      if(yoStem === null && [3,4].includes(i) && cls === "ir" && st === "i") stem = swap(base, "e", "i");
+      if(yoStem === null && uir) stem += "y";
+      return yoStem !== null && cls !== "ar" ? stem + E.su[i] : spell(inf, stem, E.su[i]);
+    });
+  }
+  if(tense === "im") return irr.im ? irr.im.slice() : E.im.map(e => base + e);
+  if(tense === "sp"){
+    if(Array.isArray(irr.sp)) return irr.sp.slice();
+    if(irr.sp){
+      const j = /j$/.test(irr.sp), end = ["e","iste","o","imos","isteis", j ? "eron" : "ieron"];
+      return end.map((e, i) => i === 2 && irr.sp3 ? irr.sp3 : irr.sp + e);
+    }
+    return [0,1,2,3,4,5].map(i => {
+      let stem = base, end = E.sp[i];
+      if(cls === "ir" && st && [2,5].includes(i)) stem = swap(stem, st === "ue" ? "o" : "e", st === "ue" ? "u" : "i");
+      if(cls !== "ar" && [2,5].includes(i)){
+        if(/(ñ|ll)$/.test(stem)) end = end.replace(/^i/, "");
+        else if(/[aeo]$/.test(stem) || uir) end = end.replace(/^i/, "y");
+      }
+      if(cls !== "ar" && /[aeo]$/.test(stem) && i !== 2 && i !== 5 && /^[ií]/.test(end)) end = end.replace(/^i/, "í");
+      return spell(inf, stem, end);
+    });
+  }
+  return null;
+}
+const lastWord = f => String(f).trim().split(/\s+/).pop().toLowerCase();
+/* → {state: "ok" | "check", local, trusted} or null when the verb or tense is out of scope */
+function verifyForms(inf, tense, forms){
+  const local = conjugate(inf, tense);
+  if(!local || !Array.isArray(forms) || forms.length !== 6) return null;
+  const ok = local.every((f, i) => f === lastWord(forms[i]));
+  return {state: ok ? "ok" : "check", local, trusted: !!(IRR[inf] || stemType(inf))};
+}
+const vfHtml = r => !r ? "" : r.state === "ok"
+  ? '<div class="vf ok">本地核對：相符</div>'
+  : `<div class="vf bad">待查證：規則計算為 ${r.local.map(f => wd(f)).join(" · ")}（${r.trusted ? "AI 可能有誤" : "也可能是未收錄的不規則動詞"}）</div>`;
+const verifyVerb = v => Array.isArray(v.conj) && TENSE_BY_TYPE[v.type] ? vfHtml(verifyForms(v.inf, TENSE_BY_TYPE[v.type], v.conj)) : "";
+function verifyTenses(inf, tenses){
+  const rs = tenses.map(t => ({name: t.name, r: TENSE_BY_NAME[t.name] ? verifyForms(inf, TENSE_BY_NAME[t.name], t.forms) : null})).filter(x => x.r);
+  if(!rs.length) return "";
+  const bad = rs.filter(x => x.r.state === "check");
+  if(!bad.length) return '<div class="vf ok">本地核對：' + rs.length + " 個時態全部相符</div>";
+  return bad.map(x => `<div class="vf bad">待查證：${esc(x.name)}，規則計算為 ${x.r.local.map(f => wd(f)).join(" · ")}（${x.r.trusted ? "AI 可能有誤" : "也可能是未收錄的不規則動詞"}）</div>`).join("");
+}
+const dleLink = (w, label, anchor) => `<a href="https://dle.rae.es/${encodeURIComponent(String(w).trim())}${anchor || ""}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+
+/* Syllables and stress (Spanish orthography rules) */
+const INSEP = ["pl","pr","bl","br","fl","fr","tr","dr","cr","cl","gl","gr","kr","kl"];
+const STRONG = "aeoáéíóú", WEAK = "iuü", ACC = "áéíóú";
+function syllabify(word){
+  const toks = (word.toLowerCase().match(/qu(?=[eiéí])|gu(?=[eiéí])|ch|ll|rr|[a-záéíóúüñ]/g) || []);
+  const kind = toks.map((t, i) => STRONG.includes(t) ? "S" : WEAK.includes(t) ? "W" : (t === "y" && i === toks.length - 1 && i > 0 && "S W".includes(kind_of(toks[i - 1]))) ? "W" : "C");
+  function kind_of(t){ return STRONG.includes(t) ? "S" : WEAK.includes(t) ? "W" : "C"; }
+  const nuclei = []; // [startTok, endTok]
+  for(let i = 0; i < toks.length; i++){
+    if(kind[i] === "C") continue;
+    const last = nuclei[nuclei.length - 1];
+    if(last && last[1] === i - 1 && !(kind[i] === "S" && kind[i - 1] === "S")) last[1] = i; else nuclei.push([i, i]);
+  }
+  const cuts = [];
+  for(let n = 0; n < nuclei.length - 1; n++){
+    const a = nuclei[n][1] + 1, b = nuclei[n + 1][0], c = b - a;
+    if(c === 0) cuts.push(b);
+    else if(c === 1) cuts.push(a);
+    else if(c === 2) cuts.push(INSEP.includes(toks[a] + toks[a + 1]) ? a : a + 1);
+    else if(c === 3) cuts.push(INSEP.includes(toks[a + 1] + toks[a + 2]) ? a + 1 : a + 2);
+    else cuts.push(a + 2);
+  }
+  const syl = []; let from = 0;
+  cuts.concat([toks.length]).forEach(c => { syl.push(toks.slice(from, c).join("")); from = c; });
+  return syl.filter(Boolean);
+}
+function stressInfo(word){
+  const syl = syllabify(word), w = word.toLowerCase();
+  if(!syl.length) return null;
+  const marked = syl.findIndex(x => [...x].some(ch => ACC.includes(ch)));
+  const endsVNS = /[aeiouáéíóúüns]$/.test(w);
+  const stress = marked >= 0 ? marked : syl.length === 1 ? 0 : (endsVNS ? syl.length - 2 : syl.length - 1);
+  const pos = syl.length - 1 - stress;
+  const type = syl.length === 1 ? "單音節" : ["尾音節重音（aguda）", "倒數第二音節重音（llana）", "倒數第三音節重音（esdrújula）", "倒數第四音節重音（sobresdrújula）"][Math.min(pos, 3)];
+  let needs = pos >= 2 || (pos === 0 && syl.length > 1 && endsVNS) || (pos === 1 && !endsVNS);
+  if(marked >= 0 && /[íú]/.test(syl[marked]) && /[aeoáéó]/.test((syl[marked - 1] || "").slice(-1) + (syl[marked + 1] || "").charAt(0))) needs = true; // hiato
+  return {syl, stress, type, needs, has: marked >= 0};
+}
+function phonHtml(word){
+  const w = String(word).trim();
+  if(!w || /\s/.test(w)) return "";
+  const r = stressInfo(w);
+  if(!r) return "";
+  const sy = r.syl.map((x, i) => i === r.stress ? "<b>" + esc(x) + "</b>" : esc(x)).join("-");
+  const verdict = r.syl.length === 1 ? "" : r.needs === r.has ? " ・ 重音符號符合規則" : r.needs ? " ・ 依規則應有重音符號" : " ・ 依規則不需要重音符號";
+  return `${sy} ・ ${r.type}${verdict}`;
+}
+
+/* ===== 6. Analyze: dispatcher and modes ===== */
+/* One entry per mode: what runs, and which optional blocks it shows. */
+const MODE_UI = {
+  A: {run: analyzeA, news: false},
+  B: {run: analyzeB, news: true},
+  C: {run: analyzeC, news: false}
+};
+function analyze(){
+  const text = $("input").value.trim();
+  if(!text){ showStatus("請先貼上內容，或抓取今日頭條。", true); return; }
+  return MODE_UI[mode].run(text);
+}
+$("btnGo").onclick = analyze;
+
+function openResult(cls){
+  const out = $("out");
+  out.innerHTML = "";
+  out.className = cls || "";
+  $("resultCard").classList.remove("hide");
+  return out;
+}
+function failed(e, my, retry){
+  if(my === runId && e.name !== "AbortError") showError(e, retry);
+}
+
+/* Mode B: Markdown analysis of a news article (output is sanitized before it touches the DOM) */
+function renderMarkdown(md, el){
+  if(typeof marked === "undefined" || typeof DOMPurify === "undefined"){
+    el.textContent = md;
+    el.style.whiteSpace = "pre-wrap";
+    return;
+  }
+  el.style.whiteSpace = "";
+  el.innerHTML = DOMPurify.sanitize(marked.parse(md, {breaks: true}));
+  el.querySelectorAll("table").forEach(t => {
+    const w = document.createElement("div");
+    w.className = "tw";
+    t.replaceWith(w);
+    w.appendChild(t);
+  });
+  makeSpeakable(el);
+}
+async function analyzeB(text){
+  const my = beginRun("btnGo");
+  const sys = PERSONA + "\n\n" + MODES.B.instr + "\n\n請使用 Markdown 輸出（標題、清單、表格、粗體、引用區塊），結構清楚。\n" + LANG_RULE;
+  showStatus('解析中<span class="dots"></span>');
+  try{
+    const md = await askAI(sys, text);
+    if(my !== runId) return;
+    renderMarkdown(md, openResult());
+    $("fixCard").classList.remove("hide");
+    hideStatus();
+    $("resultCard").scrollIntoView({behavior: "smooth"});
+  }catch(e){ failed(e, my, analyze); }
+  finally{ endRun(my, "btnGo"); }
+}
+
+/* Mode A: sentence-by-sentence bilingual reading */
+function rowHtml(s){
+  const plain = plainOf(s);
+  const vs = (s.verbs || []).map(v => {
+    let cj = esc(v.conj);
+    if(Array.isArray(v.conj)){
+      const f = v.conj.map(x => wd(x, String(x).toLowerCase() === String(v.form).toLowerCase() ? "hi" : ""));
+      cj = v.conj.length === 6 ? f.slice(0,3).join(" · ") + "<br>" + f.slice(3).join(" · ") : f.join(" · ");
+    }
+    const t = ["sp","im","pr","co","su","nf"].includes(v.type) ? v.type : "pr";
+    return `<div class="vc"><div class="vh"><span class="tg t-${t}">${esc(v.tag)}</span><mark class="${t === "nf" ? "p" : "g"} spk-w" data-t="${esc(v.form)}">${esc(v.form)}</mark></div><div class="lm"><b class="spk-w" data-t="${esc(v.inf)}">${esc(v.inf)}</b> ${esc(v.zh)} ${dleLink(v.inf, "RAE", "#conjugacion")}</div><div class="cj">${cj}</div>${verifyVerb(v)}<div class="nt">${esc(v.note)}</div></div>`;
+  }).join("");
+  const ph = (s.phrases || []).map(p => `<div class="vc"><div class="vh"><span class="tg t-ph">片語／用法</span><mark class="k spk-w" data-t="${esc(p.text)}">${esc(p.text)}</mark><span>${esc(p.zh)}</span></div><div class="nt">${esc(p.note)}</div></div>`).join("");
+  return `<div class="srow"><div class="L">${vs}${ph}${vs || ph ? "" : '<div class="nt">本句沒有特別的文法重點。</div>'}</div><div class="R"><div class="es spk" data-s="${esc(plain)}">${esHtml(String(s.es || ""))}</div><div class="zh">${esc(s.zh)}</div></div></div>`;
+}
+function chunkText(t){
+  const out = []; let cur = "";
+  t.split(/\n+/).flatMap(splitSentences).forEach(s => {
+    if(cur && (cur + " " + s).length > 1000){ out.push(cur); cur = s; } else cur = cur ? cur + " " + s : s;
+  });
+  if(cur) out.push(cur); return out;
+}
+
+function applyToggles(){
+  $("out").classList.toggle("hide-zh", !$("tz").checked);
+  $("out").classList.toggle("hide-notes", !$("tl").checked);
+}
+$("tz").onchange = applyToggles;
+$("tl").onchange = applyToggles;
+
+/* Ask for one chunk. If the reply was cut off, continue after the last finished sentence;
+   if nothing usable came back, retry on two smaller halves. */
+async function readLines(sys, text, my, depth){
+  const {items, done} = parseLines(await askAI(sys, text));
+  if(my !== runId) return [];
+  if(items.length){
+    if(done || depth >= 3) return items;
+    const last = plainOf(items[items.length - 1]);
+    const at = text.lastIndexOf(last);
+    const tail = at >= 0 ? text.slice(at + last.length).trim() : "";
+    return tail.length > 20 ? items.concat(await readLines(sys, tail, my, depth + 1)) : items;
+  }
+  if(depth < 2 && text.length > 200){
+    const cut = text.indexOf(" ", Math.floor(text.length / 2));
+    if(cut > 0){
+      const first = await readLines(sys, text.slice(0, cut), my, depth + 1);
+      return first.concat(await readLines(sys, text.slice(cut).trim(), my, depth + 1));
+    }
+  }
+  throw new Error(BAD_FORMAT);
+}
+async function analyzeA(text){
+  const my = beginRun("btnGo"), chunks = chunkText(text);
+  const sys = PERSONA + "\n\n" + MODES.A.instr + A_JSON + "\n" + LANG_RULE;
+  const out = openResult("study");
+  $("studyTools").classList.remove("hide");
+  applyToggles();
+  let rows = "";
+  try{
+    for(let i = 0; i < chunks.length; i++){
+      showStatus('解析中<span class="dots"></span>' + (chunks.length > 1 ? ` (${i + 1}/${chunks.length})` : ""));
+      const items = await readLines(sys, chunks[i], my, 0);
+      if(my !== runId) return;
+      rows += items.map(rowHtml).join("");
+      out.innerHTML = '<div class="pwrap">' + rows + "</div>";
+    }
+    hideStatus();
+    $("resultCard").scrollIntoView({behavior: "smooth"});
+  }catch(e){ failed(e, my, analyze); }
+  finally{ endRun(my, "btnGo"); }
+}
+
+/* Mode C: vocabulary cards and story */
+function cardHtml(w){
+  const tenses = w.conj && Array.isArray(w.conj.tenses) ? w.conj.tenses : [];
+  const conj = tenses.length ? `<div class="sec"><h4>時態變位${w.conj.inf ? "（原形 " + esc(w.conj.inf) + "）" : ""}</h4><div class="cwrap"><table><tr><th>時態</th>${PRONOUNS.map(p => "<th>" + p + "</th>").join("")}</tr>${tenses.map(t => `<tr><th>${esc(t.name)}</th>${PRONOUNS.map((_, i) => `<td>${(t.forms || [])[i] ? wd(t.forms[i]) : ""}</td>`).join("")}</tr>`).join("")}</table></div>${verifyTenses((w.conj && w.conj.inf) || w.es, tenses)}</div>` : "";
+  const col = (w.collocations || []).map(c => `<li>${wd(c.es)} — ${esc(c.zh)}</li>`).join("");
+  const ex = (w.examples || []).map(e => `<div class="ex"><div class="es spk" data-s="${esc(e.es)}">${wrapWords(String(e.es || ""))}</div><div class="zh">${esc(e.zh)}</div></div>`).join("");
+  const r = w.regions || {};
+  return `<div class="wcard"><div class="wh">${w.art ? `<span class="art">${esc(w.art)}</span>` : ""}<b class="wt spk-w" data-t="${esc(w.es)}">${esc(w.es)}</b><span class="tg t-pr">${esc(w.pos)}</span><span class="lv">${esc(w.level)}</span><span class="wz">${esc(w.zh)}</span></div>
+<div class="sec"><h4>音節與重音</h4><p>${phonHtml(w.es) || "—"}　${dleLink(w.es, "RAE 辭典")}${tenses.length ? " ・ " + dleLink((w.conj && w.conj.inf) || w.es, "RAE 變位表", "#conjugacion") : ""}</p></div>
+<div class="sec"><h4>字根／字首／字尾</h4><p>${mixed(w.root)}</p></div>
+<div class="sec"><h4>同家族單字</h4><p>${(w.family || []).map(f => `<span class="chip">${wd(f)}</span>`).join("")}</p></div>${conj}
+<div class="sec"><h4>常見搭配 Collocations</h4><ul>${col}</ul></div>
+<div class="sec"><h4>用法差異</h4><p><b>es-ES</b>　${mixed(r.es)}</p><p><b>es-MX</b>　${mixed(r.mx)}</p></div>
+<div class="sec"><h4>例句</h4>${ex}</div></div>`;
+}
+function storyHtml(d){
+  const p = (d.story || []).map(x => `<div class="sp"><div class="es spk" data-s="${esc(x.es)}">${wrapWords(String(x.es || ""))}</div><div class="zh">${esc(x.zh)}</div><p>${(x.words || []).map(k => `<mark class="k spk-w" data-t="${esc(k)}">${esc(k)}</mark> `).join("")}</p></div>`).join("");
+  return `<div class="wcard"><h3 class="gt">故事聯想</h3>${p}<div class="nt">${mixed(d.grammar)}</div></div>`;
+}
+
+
+const normWord = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(el|la|los|las|un|una)\s+/, "").trim();
+function collectC(items){
+  const cards = [], story = [], have = new Set();
+  let grammar = "";
+  items.forEach(x => {
+    if(x.grammar) grammar = x.grammar;
+    else if(Array.isArray(x.words)) story.push(x);
+    else if(x.es && !have.has(normWord(x.es))){ have.add(normWord(x.es)); cards.push(x); }
+  });
+  return {cards, story, grammar, have};
+}
+/* One request carries every word and the story, streamed so cards appear as they are written.
+   If the reply was cut short, one follow-up asks only for what is still missing. */
+async function analyzeC(text){
+  const my = beginRun("btnGo");
+  const list = text.split(/[,，;；、\n]+/).map(x => x.trim()).filter(Boolean);
+  const base = PERSONA + "\n\n" + MODES.C.instr + JSONL_RULE, tail = "\n" + LANG_RULE;
+  const out = openResult("study");
+  let got = [];
+  const paint = extra => {
+    const d = collectC(got.concat(extra));
+    out.innerHTML = d.cards.map(cardHtml).join("") + (d.story.length ? storyHtml(d) : "");
+    return d;
+  };
+  try{
+    for(let round = 0; round < 2; round++){
+      const d = collectC(got);
+      const missing = list.filter(w => !d.have.has(normWord(w)));
+      const needStory = !d.story.length;
+      if(round && !missing.length && !needStory) break;
+      showStatus((round ? "補齊缺漏內容" : "解析中") + '<span class="dots"></span>');
+      const user = "單字清單：" + list.join("、") + (round && missing.length ? "\n本次單字卡只需輸出：" + missing.join("、") : "");
+      const raw = await askAI(base + (missing.length ? CARD_SPEC : "") + (needStory ? STORY_SPEC : "") + tail, user, t => { if(my === runId) paint(parseLines(t).items); });
+      if(my !== runId) return;
+      got = got.concat(parseLines(raw).items);
+      paint([]);
+    }
+    if(!collectC(got).cards.length) throw new Error(BAD_FORMAT);
+    hideStatus();
+  }catch(e){ failed(e, my, analyze); }
+  finally{ endRun(my, "btnGo"); }
+}
+
+/* ===== 7. Writing feedback (mode B summary) ===== */
+async function fix(){
+  const written = $("fixInput").value.trim();
+  if(!written){ showStatus("請先輸入你寫的西班牙文句子。", true); return; }
+  const ctx = $("input").value.trim().slice(0, 3000);
+  const user = (ctx ? "【原文／題材參考】\n" + ctx + "\n\n" : "") +
+    "【任務：將新聞濃縮成約 100 字的重點摘要，請檢查是否涵蓋重點並逐句批改】\n【我寫的西班牙文】\n" + written;
+  const my = beginRun("btnFix");
+  showStatus('教授批改中<span class="dots"></span>');
+  try{
+    const md = await askAI(PERSONA + "\n\n" + FIX_INSTR + "\n\n請使用 Markdown 輸出。\n" + LANG_RULE, user);
+    if(my !== runId) return;
+    renderMarkdown(md, $("fixOut"));
+    hideStatus();
+  }catch(e){ failed(e, my, fix); }
+  finally{ endRun(my, "btnFix"); }
+}
+$("btnFix").onclick = fix;
+
+/* ===== 8. News: RSS list → full text when fetchable, otherwise the RSS summary ===== */
+const MIN_FULL = 500, FEED_MAX = 12;
+const PROXIES = [
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)
+];
+let newsTok = 0;   // bumped on every new news request and on mode change; stale work compares against it
+
+async function getText(url, valid){
+  const r = await fetch(url, {signal: AbortSignal.timeout(12000)});
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const t = await r.text();
+  if(!valid(t)) throw new Error("內容無效");
+  return t;
+}
+const clean = h => (new DOMParser().parseFromString(h || "", "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
+const isPara = t => t.length > 60 && /[.!?…»”"')]$/.test(t) && RE_WORD.test(t);
+const joinParas = ps => [...new Set(ps)].join("\n\n").slice(0, 8000);
+function parasFromHtml(html){
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  doc.querySelectorAll("script,style,nav,header,footer,aside,form,figure,figcaption,iframe,noscript,button,[class*=advert],[class*=promo],[class*=related],[class*=newsletter],[class*=share],[class*=comment],[aria-hidden=true]").forEach(e => e.remove());
+  const root = doc.querySelector("article") || doc.querySelector("main") || doc.body;
+  return joinParas([...root.querySelectorAll("p")].map(p => p.textContent.replace(/\s+/g, " ").trim()).filter(isPara));
+}
+const parasFromMarkdown = md => joinParas(md.split(/\n+/).map(l => l.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s>*#-]+|[*_`]/g, "").replace(/\s+/g, " ").trim()).filter(isPara));
+
+/* Feed: race three CORS proxies, parse the RSS ourselves; use inline full text when the feed already carries it. */
+async function loadFeed(url){
+  const xml = await Promise.any(PROXIES.map(p => getText(p(url), t => /<item[\s>]/.test(t))));
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  const g = (n, tag) => { const e = n.getElementsByTagName(tag)[0]; return e ? e.textContent : ""; };
+  return [...doc.querySelectorAll("item")].map(n => {
+    const inline = parasFromHtml(g(n, "content:encoded"));
+    return {title: clean(g(n, "title")), link: g(n, "link").trim(), summary: clean(g(n, "description")) || clean(g(n, "content:encoded")), text: inline.length >= MIN_FULL ? inline : undefined};
+  }).filter(a => a.title && /^https?:\/\//.test(a.link)).slice(0, FEED_MAX);
+}
+/* Full text: Jina Reader plus the three proxies in parallel; first result with enough text wins. */
+function fullText(url){
+  const enough = t => t.length >= MIN_FULL ? t : Promise.reject(new Error("太短"));
+  return Promise.any([
+    getText("https://r.jina.ai/" + url, t => t.length > 300).then(parasFromMarkdown),
+    ...PROXIES.map(p => getText(p(url), t => /<p[\s>]/i.test(t)).then(parasFromHtml))
+  ].map(p => p.then(enough)));
+}
+function renderNews(a, body, partial){
+  const box = $("newsRead"); box.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = a.title; h.lang = "es"; box.appendChild(h);
+  body.split(/\n{2,}/).filter(Boolean).forEach(t => { const p = document.createElement("p"); p.lang = "es"; p.textContent = t; box.appendChild(p); });
+  makeSpeakable(box);
+  if(partial) box.insertAdjacentHTML("beforeend", `<p class="hint">僅顯示摘要，完整內容請點「<a href="${esc(a.link)}" target="_blank" rel="noopener">開啟原文報導</a>」。</p>`);
+  box.classList.remove("hide");
+}
+/* Show article i: full text when it can be fetched, otherwise the RSS summary. */
+async function showNews(i){
+  const tok = ++newsTok, a = articles[i];
+  idx = i;
+  $("newsInfo").innerHTML = `第 ${i + 1} / ${articles.length} 則 ・ <a href="${esc(a.link)}" target="_blank" rel="noopener">開啟原文報導</a>`;
+  showStatus('載入完整報導中<span class="dots"></span>');
+  if(a.text === undefined) a.text = await fullText(a.link).catch(() => "");
+  if(tok !== newsTok) return;
+  const body = a.text || a.summary;
+  $("input").value = (a.title + "\n\n" + body).trim();
+  renderNews(a, body, !a.text);
+  hideStatus();
+}
+$("btnNews").onclick = async () => {
+  const tok = ++newsTok;
+  $("btnNews").disabled = true; showStatus('正在抓取今日頭條<span class="dots"></span>');
+  try{
+    const list = await loadFeed($("source").value);
+    if(tok !== newsTok) return;
+    articles = list; $("btnNext").disabled = list.length < 2;
+    if(!list.length) throw new Error("無資料");
+    await showNews(0);
+  }catch(e){
+    if(tok !== newsTok) return;
+    showStatus('這個來源目前抓不到新聞列表，請稍後重試或換一個來源。 <button class="btn main" id="btnRetry">重試</button>', true);
+    $("btnRetry").onclick = () => $("btnNews").click();
+  }finally{ $("btnNews").disabled = false; }
+};
+$("btnNext").onclick = () => { if(articles.length > 1) showNews((idx + 1) % articles.length); };
+
+/* ===== 9. Unit tests (open the page with ?test) ===== */
+function runTests(){
+  const L = conjugate, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), fails = [];
+  const check = (name, ok) => { if(!ok) fails.push(name); };
+  const cases = [
+    ["splitSentences", eq(splitSentences("Hola. ¿Qué tal? Bien!"), ["Hola.", "¿Qué tal?", "Bien!"])],
+    ["chunkText size", chunkText("Hola mundo. ".repeat(300)).every(c => c.length <= 1020)],
+    ["chunkText keeps text", chunkText("Uno. Dos. Tres.").join(" ") === "Uno. Dos. Tres."],
+    ["parseLines drops cut line", eq(parseLines('{"es":"a"}\n{"es":"b').items, [{es: "a"}])],
+    ["parseLines done", parseLines('{"es":"a"}\n{"done":true}').done === true],
+    ["parseLines fenced", parseLines('```json\n{"es":"a"}\n```').items.length === 1],
+    ["parseLines whole document", parseLines('{"sentences":[{"es":"a"},{"es":"b"}]}').items.length === 2],
+    ["esHtml marks", esHtml("[[g:fue]] a").includes('class="g spk-w"')],
+    ["esc", esc("<a>&") === "&lt;a&gt;&amp;"],
+    ["plainOf", plainOf({es: "[[g:fue]] a [[k:de repente]]"}) === "fue a de repente"],
+    ["normWord", normWord("La Casa") === "casa" && normWord("café") === "cafe"],
+    ["rowHtml smoke", rowHtml({es: "[[g:Tuvo]] suerte.", zh: "x", verbs: [], phrases: []}).includes('data-s="Tuvo suerte."')],
+    ["conj hablar pr", eq(L("hablar", "pr"), ["hablo","hablas","habla","hablamos","habláis","hablan"])],
+    ["conj tener sp", eq(L("tener", "sp"), ["tuve","tuviste","tuvo","tuvimos","tuvisteis","tuvieron"])],
+    ["conj dormir sp", L("dormir", "sp")[2] === "durmió"],
+    ["conj buscar sp", L("buscar", "sp")[0] === "busqué"],
+    ["conj conocer su", L("conocer", "su")[0] === "conozca"],
+    ["conj seguir su", L("seguir", "su")[0] === "siga"],
+    ["syllables", eq(syllabify("instrumento"), ["ins","tru","men","to"]) && eq(syllabify("país"), ["pa","ís"]) && eq(syllabify("guerra"), ["gue","rra"])],
+    ["stress rule", stressInfo("camión").needs === true && stressInfo("mesa").needs === false && stressInfo("lápiz").needs === true]
+  ];
+  cases.forEach(([n, ok]) => check(n, ok));
+  window.leerBanner((cases.length - fails.length) + " / " + cases.length + " 通過" + (fails.length ? "\n失敗：" + fails.join("、") : ""), "測試結果");
+}
+if(/[?&]test\b/.test(location.search)) runTests();
+
+/* ===== 10. Title click: back to the state right after opening ===== */
+function resetAll(){
+  setMode("A");
+  $("voice").selectedIndex = 0;
+  $("source").selectedIndex = 0;
+  $("rate").value = 0.95;
+  $("rate").oninput();
+  window.scrollTo(0, 0);
+}
+$("reset").onclick = resetAll;
+$("reset").onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); resetAll(); } };
+
+if(/[?&]diag\b/.test(location.search)){
+  const ok = fn => { try{ return !!fn(); }catch(e){ return false; } };
+  window.leerBanner([
+    "UA：" + navigator.userAgent,
+    "speechSynthesis：" + ("speechSynthesis" in window),
+    "西語語音包數量：" + voices.filter(v => /^es/i.test(v.lang)).length,
+    "AbortController：" + (typeof AbortController !== "undefined"),
+    "marked：" + (typeof marked !== "undefined"),
+    "DOMPurify：" + (typeof DOMPurify !== "undefined"),
+    "localStorage：" + ok(() => { localStorage.setItem("t", "1"); localStorage.removeItem("t"); return true; })
+  ].join("\n"), "診斷資訊");
+}
+setMode("A");
+</script>
+<script>
+/* hb-orphan｜防孤字備援：瀏覽器不支援 text-wrap:pretty 時，把段落最後幾個字綁在一起 */
+(function(){
+if(window.CSS&&CSS.supports&&CSS.supports('text-wrap','pretty'))return;
+var SEL='p,li,td,dd,.note,.sub,.hb-meta,.cn,.zh',q=[],busy=false;
+function one(el){
+ if(el.dataset.hbo)return;el.dataset.hbo='1';
+ if(el.childNodes.length!==1||el.firstChild.nodeType!==3)return;
+ if(el.closest('.sp,[data-say],[lang=es],[lang=en],textarea,[contenteditable]'))return;
+ var t=el.firstChild,s=t.nodeValue,e=s.replace(/\s+$/,'');if(e.length<10)return;
+ var cut;
+ if(/[\u3000-\u9fff\uff00-\uffef]$/.test(e))cut=e.length-3;
+ else{var i=e.lastIndexOf(' ');cut=i>0?e.lastIndexOf(' ',i-1):-1;if(cut<0)return;cut+=1}
+ if(cut<=0)return;
+ var sp=document.createElement('span');sp.className='hb-nb';sp.textContent=s.slice(cut);t.nodeValue=s.slice(0,cut);el.appendChild(sp)}
+function pump(){var n=0;while(q.length&&n++<300)one(q.shift());if(q.length)(window.requestIdleCallback||setTimeout)(pump);else busy=false}
+function scan(root){var l=(root||document).querySelectorAll(SEL);for(var i=0;i<l.length;i++)if(!l[i].dataset.hbo)q.push(l[i]);if(!busy&&q.length){busy=true;(window.requestIdleCallback||setTimeout)(pump)}}
+function go(){scan(document);var d=0;new MutationObserver(function(){clearTimeout(d);d=setTimeout(function(){scan(document)},250)}).observe(document.body,{childList:true,subtree:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+})();
+
+/* hb-ui｜標題＝重設（統一語意與回饋）、回頂鈕 */
+(function(){
+var h=document.querySelector('.hb-title');
+if(h){h.setAttribute('role','button');h.setAttribute('tabindex','0');h.setAttribute('title','點擊重設此頁');
+var pulse=function(){h.classList.remove('hb-pulse');void h.offsetWidth;h.classList.add('hb-pulse');setTimeout(function(){h.classList.remove('hb-pulse')},600)};
+h.addEventListener('click',pulse,true);
+h.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')pulse()},true)}
+})();
+</script>
+
+</body>
+</html>
